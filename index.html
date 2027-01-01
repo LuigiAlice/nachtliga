@@ -15,6 +15,9 @@ section{position:fixed;inset:0;display:grid;place-content:center;text-align:cent
 h1{font-size:clamp(24px,5vw,56px);margin:0;letter-spacing:-.03em}
 span{color:#65ffd2}
 p{color:#c3d6ec;max-width:440px;line-height:1.55}
+/* Schon beim ersten Kontakt zählen auch die Ränder und die Lücken zwischen
+   den Tasten zur Spielfläche, bevor ein Hybridgerät auf Touch umschaltet. */
+html,body,#touch{touch-action:none;overscroll-behavior:none}
 /* Seitlich bleiben Luft für Kamerakerben und unten Platz für die Systemgeste. */
 #touch{
  --mint:#68ffdb;--gap:clamp(5px,1.3vmin,11px);
@@ -60,7 +63,7 @@ p{color:#c3d6ec;max-width:440px;line-height:1.55}
 #coach,#break{bottom:max(17px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);white-space:nowrap}
 #coach{bottom:22dvh}
 #mobileInfo,#launch{display:none}
-body.mobile{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+body.mobile{-webkit-user-select:none;user-select:none}
 @media (orientation:portrait){
  body.mobile{background:radial-gradient(ellipse at 50% 75%,#173861,#040d20);display:block}
  body.mobile canvas{position:absolute;top:max(env(safe-area-inset-top),8dvh)}
@@ -109,7 +112,7 @@ body.mobile{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;
  .expanded canvas{width:100vw;height:100dvh}
 }
 #full{position:fixed;display:flex;align-items:center;justify-content:center;gap:.55em;
- background:#172b4b;color:#f5f9ff;font:bold 16px Arial,sans-serif;cursor:pointer;touch-action:manipulation;
+ background:#172b4b;color:#f5f9ff;font:bold 16px Arial,sans-serif;cursor:pointer;touch-action:none;
  border:0;padding:0;user-select:none;-webkit-tap-highlight-color:transparent}
 #full[hidden],#full[data-slot="game"] span,#full[data-slot="touch"] span{display:none!important}
 #full[data-slot="menu"]{border:.29em solid #0b1631;border-radius:.64em}
@@ -1946,6 +1949,28 @@ const cover=document.querySelector("section");
 const message=document.querySelector("#message");
 const key="nachtliga3d.season";
 const matchKey="nachtliga3d.match";
+// Mehrere Finger steuern gleichzeitig Stick und Tasten. Nur die Browsergeste
+// unterbinden, die Ereignisse selbst erreichen weiterhin die Spielsteuerung.
+const gestureOptions={capture:true,passive:false};
+function preventZoom(event){
+    if(event.cancelable)event.preventDefault();
+}
+for(const type of ["touchstart","touchmove"]){
+    document.addEventListener(type,event=>{
+        if(event.touches.length>1)preventZoom(event);
+    },gestureOptions);
+}
+// Doppeltipps auf Tasten und Zwischenräumen sollen auch ohne Unterstützung
+// für touch-action keinen zweiten Browserklick auslösen. Vollbild braucht
+// den echten Klick. Die übrigen Tasten verarbeiten bereits Pointer-Eingaben.
+document.addEventListener("touchend",event=>{
+    if(!event.target.closest?.("#full"))preventZoom(event);
+},gestureOptions);
+// Safari meldet Zoomgesten zusätzlich als eigene Ereignisse.
+for(const type of ["gesturestart","gesturechange","gestureend"]){
+    document.addEventListener(type,preventZoom,gestureOptions);
+}
+
 // Eingaben werden im nächsten Spielbild abgeholt. Auch kurze Berührungen
 // zwischen zwei Bildern bleiben als einzelner Tastendruck erhalten.
 const panel=document.getElementById("touch");
